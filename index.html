@@ -103,6 +103,8 @@ td select{min-height:38px;padding:5px 8px;max-width:190px}
 button:disabled{opacity:.4;cursor:default}
 .peekbox{background:var(--field);border-radius:10px;padding:6px 10px;margin:2px 0 8px;font-size:14px}.pk{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.pk:last-child{border-bottom:0}.pkd{color:var(--mute);white-space:nowrap}
 @media(max-width:600px){.stack tr.peek td{padding-inline-start:0}.stack tr.peek td::before{content:none}.pk{grid-template-columns:minmax(0,1fr) auto}.pk .pkd{grid-column:1/-1}.pk button{grid-column:2}}
+.rvlist{display:grid;gap:10px}.rv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto minmax(0,220px);gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.rv>div>span,.rv>div>b{display:block}
+@media(max-width:700px){.rv{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rv .num{text-align:left}.rv select{grid-column:1/-1}}
 .selc{width:36px}.selc input{width:22px;height:22px}
 tr.seld td{background:var(--t1)}
 .bulk{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;background:var(--t4);border-radius:12px;padding:12px 14px;margin:8px 0 12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
@@ -131,6 +133,7 @@ tr.seld td{background:var(--t1)}
 <nav id="tabs">
 <button data-act="tab" data-tab="budget">Budget</button>
 <button data-act="tab" data-tab="tx">Transactions</button>
+<button data-act="tab" data-tab="sched">Scheduled</button>
 <button data-act="tab" data-tab="charts">Charts</button>
 <button data-act="tab" data-tab="net">Net worth</button>
 <button data-act="tab" data-tab="wish">To buy</button>
@@ -186,10 +189,10 @@ function defaults(){
 let S=null;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.accounts))S=defaults();
-function migrate(){for(const c of S.categories)if(!c.group)c.group=GROUPS[c.name]||(c.kind==='income'?(c.aid?'Government aid':'Work'):'Other');if(!S.categories.some(c=>c.name==='Interest & fees'))S.categories.push({id:uid(),name:'Interest & fees',kind:'expense',aid:false,group:S.categories.some(c=>c.group==='Fees & Charges')?'Fees & Charges':'Debt'});S.rules??={};S.trules??={};S.wish??=[];S.wishCfg??={saved:0,mode:'auto',monthly:0}}migrate();
+function migrate(){for(const c of S.categories)if(!c.group)c.group=GROUPS[c.name]||(c.kind==='income'?(c.aid?'Government aid':'Work'):'Other');if(!S.categories.some(c=>c.name==='Interest & fees'))S.categories.push({id:uid(),name:'Interest & fees',kind:'expense',aid:false,group:S.categories.some(c=>c.group==='Fees & Charges')?'Fees & Charges':'Debt'});S.rules??={};S.trules??={};S.sched??=[];S.wish??=[];S.wishCfg??={saved:0,mode:'auto',monthly:0}}migrate();
 function save(){dirty();try{localStorage.setItem(KEY,JSON.stringify(S));$('#warn').textContent=''}catch(e){$('#warn').textContent='Your browser is not saving data here. Use Export & backup to keep a copy.'}}
 
-const ui={txLimit:200,period:'month',year:thisMonth().slice(0,4),newGroupFor:null,peek:null,delAcc:null,catimp:null,bulk:false,sel:new Set(),vis:[],allm:false,openAcc:null,preset:null,range:6,trend:'all',tab:'budget',month:thisMonth(),acct:'all',q:'',uncat:false,editing:null,imp:null,qif:null,out:null,restore:null,erase:false};
+const ui={review:null,schedEdit:null,txLimit:200,period:'month',year:thisMonth().slice(0,4),newGroupFor:null,peek:null,delAcc:null,catimp:null,bulk:false,sel:new Set(),vis:[],allm:false,openAcc:null,preset:null,range:6,trend:'all',tab:'budget',month:thisMonth(),acct:'all',q:'',uncat:false,editing:null,imp:null,qif:null,out:null,restore:null,erase:false};
 let undo=null,tTimer=null;
 function toast(msg,label,fn){$('#tmsg').textContent=msg;const b=$('#tbtn');b.textContent=label||'OK';b.onclick=()=>{$('#toast').style.display='none';fn&&fn()};$('#toast').style.display='flex';clearTimeout(tTimer);tTimer=setTimeout(()=>$('#toast').style.display='none',6000)}
 
@@ -226,7 +229,7 @@ function render(){
   {const ys=new Set([ui.year,thisMonth().slice(0,4)]);for(const t of S.tx)ys.add(t.date.slice(0,4));for(const k in S.budgets)ys.add(k.slice(0,4));$('#year').innerHTML=[...ys].sort().reverse().map(y=>`<option value="${esc(y)}"${y===ui.year?' selected':''}>${esc(y)}</option>`).join('')}
   $('#monthwrap').classList.toggle('hide',ui.period!=='month');$('#yearwrap').classList.toggle('hide',ui.period!=='year');
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===ui.tab));
-  $('#main').innerHTML=({budget:vBudget,tx:vTx,charts:vCharts,net:vNet,wish:vWish,import:vImport,export:vExport,setup:vSetup})[ui.tab]();
+  $('#main').innerHTML=({budget:vBudget,tx:vTx,charts:vCharts,net:vNet,wish:vWish,sched:vSched,import:vImport,export:vExport,setup:vSetup})[ui.tab]();
   drawCharts();
   const sh=$('#sheet'),f=ui.delAcc?vDelAcc():ui.bulk?vBulk():ui.editing?vForm():'';if(f){$('#sheetbox').innerHTML=f;sh.hidden=false;if(!ui.bulk&&!ui.delAcc){setMode($('#f-type').value);splitMsg()}}else{sh.hidden=true;$('#sheetbox').innerHTML=''}
 }
@@ -255,7 +258,7 @@ function vBudget(){
     <td class="num">${fmt(v)}</td><td class="num ${over?'over':''}">${fmt(left)}</td>
     <td><div class="bar"><i class="${over?'over':''}" style="width:${pct.toFixed(0)}%"></i></div></td></tr>`}
   const head=(x,y,z)=>`<thead><tr><th>Category</th><th class="num">${x}</th><th class="num">${y}</th><th class="num">${z}</th><th>Progress</th></tr></thead>`;
-  return `<section class="card">
+  return `${dueBanner()}<section class="card">
   <h2>${esc(isM?monthName(m):ui.period==='year'?'Year '+ui.year:'All time')} · ${canEdit?esc(A.name):'All accounts'}</h2>
   ${!isM?`<p class="note">Showing totals for ${esc(periodName())}${ui.period==='all'?` (${esc(monthName(pm[0]))} – ${esc(monthName(pm[pm.length-1]))})`:''}: the budget is added up across the months, and so is the spending. Switch <b>Show</b> to Month to change the budget.</p>`:edit?`<p class="note">Type in the boxes below how much you expect to get and plan to spend from <b>${esc(A.name)}</b> this month.${A.type==='aid'?' This is a government aid account: budget what you plan to spend from the aid balance.':''}</p>`
   :canEdit?'':`<div class="callout"><b>To set a budget, pick an account.</b> Each account has its own budget; this page is showing the totals of all of them.<div class="row">${S.accounts.map(x=>`<button class="pri" data-act="pickacc" data-id="${esc(x.id)}">Budget for ${esc(x.name)}</button>`).join('')}</div></div>`}
@@ -302,7 +305,7 @@ function vTx(){
     return `<tr class="${ui.sel.has(t.id)?'seld':''}">${ck(t)}<td class="num">${esc(t.date)}</td><td>${esc(t.payee)}${t.memo?`<div class="note" style="margin:0">${esc(t.memo)}</div>`:''}${sp?`<div class="note" style="margin:0">Split: ${esc(sp)}</div>`:''}</td>
     <td>${multi?`<button class="sm" data-act="edit" data-id="${esc(t.id)}">Split · ${new Set(P.map(x=>x.categoryId)).size} categories</button>`:`<select data-txcat="${esc(t.id)}" data-lazy="cat" data-sel="${esc(P[0].categoryId)}" aria-label="Category"><option value="${esc(P[0].categoryId)}" selected>${esc(cn(P[0].categoryId)||'Uncategorized')}</option></select>`}</td><td>${esc(acc(t.accountId)?.name||'—')}</td>
     <td class="num ${t.amount>0?'in':''}">${fmt(t.amount)}</td><td class="num">${fmt(part)}</td><td><button class="sm" data-act="edit" data-id="${esc(t.id)}">Edit</button></td></tr>`}).join('');
-  return `<section class="card">
+  return `${dueBanner()}<section class="card">
   <div class="row"><button class="pri" data-act="new">Add transaction</button>
   <label>Search<input id="q" value="${esc(ui.q)}" placeholder="Payee or note"></label>
   <label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="uncat"${ui.uncat?' checked':''}> Uncategorized only</label>
@@ -336,6 +339,9 @@ function vForm(){
   <div id="f-intwrap" class="hide"><div class="grid2"><label>Of this, interest &amp; fees<input id="f-int" inputmode="decimal" value="${num(t.interest)||''}" placeholder="0.00"></label><label>Count interest as<select id="f-intcat">${catOptions(intCat)}</select></label></div>
   <div class="row" style="margin-top:0"><button class="sm" data-act="estint">Estimate interest</button><span class="note">Only the rest lowers what you owe. Interest counts as spending in your budget.</span></div></div>
   <label>Note<input id="f-memo" value="${esc(t.memo||'')}"></label>
+  ${isNew?`<label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:16px;margin-top:12px"><input type="checkbox" id="f-rep"> Repeat this (scheduled transaction)</label>
+  <div id="f-repbox" class="hide" style="padding-left:28px"><div class="row" style="margin-top:4px"><label>How often<select id="f-freq">${Object.entries(FREQ).map(([k,v])=>`<option value="${k}"${k==='monthly'?' selected':''}>${v}</option>`).join('')}</select></label>
+  <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;min-height:44px"><input type="checkbox" id="f-auto" checked> Enter it automatically</label></div></div>`:''}
   <label id="f-splitwrap" style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:16px;margin-top:12px"><input type="checkbox" id="f-split"${sp?' checked':''}> Split into parts (different months or categories)</label>
   <div id="splitbox" class="${sp?'':'hide'}"><p class="note">Give each part a month, a category and an amount. Examples: a $599 electric bill with $200 for this month and the rest for the last two months, or one store receipt split between Groceries and Clothing.</p>
   <div id="splits">${srows}</div><button class="sm" data-act="addsplit">Add a part</button> <span id="splitmsg" class="note"></span></div>
@@ -377,6 +383,7 @@ function saveTx(keep){
     let selfId;if(old){Object.assign(old,o);selfId=old.id}else{selfId=uid();S.tx.push({id:selfId,...o})}
     const c=S.tx.find(u=>u.id!==selfId&&u.accountId===to&&!u.transferTo&&u.amount>0&&(Math.abs(u.amount-amt)<0.01||Math.abs(u.amount-(amt-I))<0.01)&&Math.abs(dd(u.date,date))<=5);
     if(c)S.tx=S.tx.filter(u=>u!==c);
+    if(!old)schedFromForm(o);
     ui.editing=keep?'new':null;ui.preset=null;save();render();toast(c?`Saved. Removed the matching entry in ${toA.name} so it isn't counted twice.`:'Saved.');if(keep)setTimeout(()=>$('#f-amt')?.focus(),50);return}
   let splits=[];
   if($('#f-split').checked){const mm={};let s=0,bad=false;
@@ -387,7 +394,7 @@ function saveTx(keep){
   let catId=$('#f-cat').value;
   if(splits.length){const cs=new Set(splits.map(x=>x.categoryId));catId=cs.size===1?splits[0].categoryId:'';if(splits.length===1&&splits[0].month===date.slice(0,7))splits=[]}
   const o={date,payee:$('#f-payee').value.trim(),amount:r2(amt*sign),accountId:$('#f-acct').value,categoryId:catId,memo:$('#f-memo').value.trim(),splits,transferTo:'',interest:0};
-  if(ui.editing==='new')S.tx.push({id:uid(),...o});else Object.assign(S.tx.find(x=>x.id===ui.editing),o);
+  if(ui.editing==='new'){S.tx.push({id:uid(),...o});schedFromForm(o)}else Object.assign(S.tx.find(x=>x.id===ui.editing),o);
   if(o.categoryId&&norm(o.payee)&&new Set(allocs(o).map(x=>x.categoryId)).size===1)S.rules[norm(o.payee)]=o.categoryId;
   ui.editing=keep?'new':null;ui.preset=null;save();render();toast('Saved.');if(keep)setTimeout(()=>$('#f-amt')?.focus(),50);
 }
@@ -692,7 +699,7 @@ function parseCatList(text){const rows=parseCSV(text);let hi=rows.findIndex(r=>S
   for(const e of list)e.aid=/\b(ebt|snap|wic|ssi|tanf)\b/i.test(e.name);
   return{list,skipped}}
 function catUsed(id){if(S.tx.some(t=>allocs(t).some(x=>x.categoryId===id)||t.categoryId===id))return true;for(const m in S.budgets)for(const a in S.budgets[m])if(S.budgets[m][a][id])return true;return false}
-function mergeCat(from,to){for(const t of S.tx){if(t.categoryId===from)t.categoryId=to;for(const s of t.splits||[])if(s.categoryId===from)s.categoryId=to}
+function mergeCat(from,to){for(const s of S.sched||[])if(s.categoryId===from)s.categoryId=to;for(const t of S.tx){if(t.categoryId===from)t.categoryId=to;for(const s of t.splits||[])if(s.categoryId===from)s.categoryId=to}
   for(const m in S.budgets)for(const a in S.budgets[m]){const b=S.budgets[m][a];if(b[from]){b[to]=r2(num(b[to]||0)+num(b[from]));delete b[from]}}
   for(const k in S.rules)if(S.rules[k]===from)S.rules[k]=to;S.categories=S.categories.filter(c=>c.id!==from)}
 function applyCatList(merge){const L=ui.catimp.list;let added=0,moved=0,merged=0,removed=0;const lc=s=>s.toLowerCase();
@@ -734,6 +741,7 @@ function doDelAcc(){const id=ui.delAcc,a=acc(id),snap=JSON.stringify(S),mode=doc
     const gone=S.tx.length-out.length;S.tx=out;for(const m in S.budgets)delete S.budgets[m][id];for(const k2 in S.trules)if(S.trules[k2]===id)delete S.trules[k2];
     msg=`Deleted ${gone} transaction${gone===1?'':'s'}${kept?` · kept ${kept} transfer${kept>1?'s':''} as money in or out in your other accounts`:''}`}
   else{for(const m in S.budgets)delete S.budgets[m][id];msg='Account deleted'}
+  if(target){for(const s of S.sched||[]){if(s.accountId===id)s.accountId=target;if(s.transferTo===id)s.transferTo=target}S.sched=(S.sched||[]).filter(s=>s.accountId!==s.transferTo)}else S.sched=(S.sched||[]).filter(s=>s.accountId!==id&&s.transferTo!==id);
   S.accounts=S.accounts.filter(x=>x.id!==id);if(ui.acct===id)ui.acct='all';ui.delAcc=null;ui.sel.clear();save();render();
   toast(`"${a.name}" deleted. ${msg}.`,'Undo',()=>{S=JSON.parse(snap);save();render()})}
 
@@ -751,6 +759,71 @@ function tidyCats(){const lc=s=>s.toLowerCase(),isImp=c=>/^imported$/i.test(grp(
     if(k){c.group=k.group;c.kind=k.kind;if(k.name!==c.name)c.name=k.name;if(k.aid)c.aid=true;moved++}else if(grp(c)!==NEEDS){c.group=NEEDS;moved++}}
   if(merged||moved){const pos=new Map(QK.map((q,i)=>[q.kind+'|'+lc(q.group)+'|'+lc(q.name),i]));const ix=c=>{const k=c.kind+'|'+lc(grp(c))+'|'+lc(c.name);return pos.has(k)?pos.get(k):1e6+S.categories.indexOf(c)};S.categories.sort((x,y)=>ix(x)-ix(y))}
   return{merged,moved}}
+
+/* ---------- Import review: rows that may already be entered ---------- */
+function findMatches(rows){const used=new Set(),out=[];
+  rows.forEach((r,i)=>{if(r.opening||!r.d||!r.a)return;const amt=r2(r.amt);
+    if(S.tx.some(t=>t.accountId===r.a&&t.date===r.d&&Math.abs(t.amount-amt)<0.005&&norm(t.payee)===norm(r.payee)))return;
+    const c=S.tx.filter(t=>!used.has(t.id)&&t.accountId===r.a&&Math.abs(t.amount-amt)<0.005&&(t.date.slice(0,7)===r.d.slice(0,7)||Math.abs(dd(t.date,r.d))<=7)).sort((p,q)=>Math.abs(dd(p.date,r.d))-Math.abs(dd(q.date,r.d)))[0];
+    if(c){used.add(c.id);out.push({i,tx:c.id,choice:'skip'})}});
+  return out}
+function startImport(rows,over,bad,newAcc,acct){const m=findMatches(rows);if(m.length){ui.review={rows,m,over,bad,newAcc,acct};render();window.scrollTo({top:0,behavior:'smooth'});return}runImport(rows,over,bad,newAcc,acct)}
+function runImport(rows,over,bad,newAcc,acct,kept){const res=importEngine(rows,over);if(newAcc)res.created.push(...Array(newAcc).fill(''));ui.review=null;if(kept)res.dup+=kept;finishImport(res,bad,acct)}
+function finishReview(){const R=ui.review,drop=new Set();let kept=0;
+  for(const x of R.m){const r=R.rows[x.i],t=S.tx.find(y=>y.id===x.tx);if(x.choice==='import'||!t)continue;drop.add(x.i);kept++;
+    if(x.choice==='fix'){const om=t.date.slice(0,7);t.date=r.d;if(t.splits&&t.splits.length===1&&t.splits[0].month===om)t.splits=[]}}
+  runImport(R.rows.filter((_,i)=>!drop.has(i)),R.over,R.bad,R.newAcc,R.acct,kept)}
+function vReview(){const R=ui.review;if(!R)return'';
+  return `<section class="card" style="border-color:var(--s4)"><h2>Did you already enter ${R.m.length>1?`these ${R.m.length}`:'this one'}?</h2>
+  <p class="note">${R.m.length>1?'These rows':'This row'} in the file ${R.m.length>1?'have':'has'} the same amount as a transaction you already have in the same account around the same time. Choose what to do with each. The rest of the file imports as usual.</p>
+  <div class="row"><button data-act="rvall" data-v="skip">All: already entered</button><button data-act="rvall" data-v="import">All: import them</button></div>
+  <div class="rvlist">${R.m.map((x,k)=>{const r=R.rows[x.i],t=S.tx.find(y=>y.id===x.tx);if(!t)return'';const cats=[...new Set(allocs(t).map(a=>a.categoryId))];
+    return `<div class="rv"><div><span class="note">From the file</span><b>${esc(r.payee||'(no payee)')}</b><span class="note">${esc(r.d)} · ${esc(acc(r.a)?.name||'')}</span></div>
+    <div><span class="note">Already here</span><b>${esc(t.payee||'(no payee)')}</b><span class="note">${esc(t.date)} · ${esc(t.transferTo?'Transfer → '+(acc(t.transferTo)?.name||''):cats.length>1?'Split':cn(cats[0])||'Uncategorized')}</span></div>
+    <div class="num"><b class="${r.amt>0?'in':''}">${fmt(r.amt)}</b></div>
+    <select data-rv="${k}" aria-label="What to do"><option value="skip"${x.choice==='skip'?' selected':''}>Same one: don't import it</option><option value="fix"${x.choice==='fix'?' selected':''}>Same one: use the bank's date</option><option value="import"${x.choice==='import'?' selected':''}>Different: import it</option></select></div>`}).join('')}</div>
+  <div class="row"><button class="pri" data-act="rvgo">Finish import</button><button data-act="rvcancel">Cancel</button></div></section>`}
+/* ---------- Scheduled transactions ---------- */
+const FREQ={weekly:'Every week',biweekly:'Every 2 weeks',monthly:'Every month',quarterly:'Every 3 months',yearly:'Every year'};
+const isoD=t=>t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate());
+function nextDate(d,f,day){const[y,m,x]=d.split('-').map(Number);if(f==='weekly'||f==='biweekly')return isoD(new Date(y,m-1,x+(f==='weekly'?7:14)));
+  const add=f==='monthly'?1:f==='quarterly'?3:12,t=new Date(y,m-1+add,1),last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();t.setDate(Math.min(day||x,last));return isoD(t)}
+function schedTx(s,date){const o={id:uid(),date,payee:s.payee,memo:s.memo||'',amount:r2(s.amount),accountId:s.accountId,categoryId:s.transferTo&&!num(s.interest)?'':s.categoryId||'',splits:[],sched:s.id};if(s.transferTo){o.transferTo=s.transferTo;o.interest=num(s.interest)||0}return o}
+const live=s=>s.next&&(!s.end||s.next<=s.end)&&acc(s.accountId);
+function runSchedules(){const td=today();let n=0;for(const s of S.sched||[]){if(!s.auto)continue;let k=0;while(live(s)&&s.next<=td&&k<120){S.tx.push(schedTx(s,s.next));s.next=nextDate(s.next,s.freq,s.day);n++;k++}}return n}
+const dueList=()=>(S.sched||[]).filter(s=>!s.auto&&live(s)&&s.next<=today());
+function dueBanner(){const d=dueList();return d.length?`<div class="callout" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span><b>${d.length} scheduled transaction${d.length>1?'s are':' is'} due.</b> ${esc(d.slice(0,3).map(s=>s.payee).join(', '))}${d.length>3?'…':''}</span><button class="sm pri" data-act="tab" data-tab="sched">Review</button></div>`:''}
+function vSched(){const td=today(),due=dueList(),E=ui.schedEdit,list=(S.sched||[]).slice().sort((p,q)=>(live(p)?p.next:'9')<(live(q)?q.next:'9')?-1:1);
+  const up=[];const lim=isoD(new Date(Date.now()+60*864e5));for(const s of S.sched||[]){let d=s.next,k=0;while(d&&d<=lim&&(!s.end||d<=s.end)&&k<20){if(d>td||s.auto===false)up.push({s,d});d=nextDate(d,s.freq,s.day);k++}}up.sort((p,q)=>p.d.localeCompare(q.d));
+  const what=s=>s.transferTo?`Transfer → ${esc(acc(s.transferTo)?.name||'')}`:esc(cn(s.categoryId)||'Uncategorized');
+  let form='';if(E){const s=E==='new'?{payee:'',amount:-0,accountId:ui.acct!=='all'?ui.acct:S.accounts[0]?.id,categoryId:'',transferTo:'',freq:'monthly',next:td,end:'',auto:true,memo:''}:S.sched.find(x=>x.id===E);
+    if(s){const ty=s.transferTo?'transfer':s.amount>0?'in':'out';form=`<section class="card"><h2>${E==='new'?'New scheduled transaction':'Edit scheduled transaction'}</h2>
+    <div class="grid2"><label>Type<select id="s-type"><option value="out"${ty==='out'?' selected':''}>Money out (a bill)</option><option value="in"${ty==='in'?' selected':''}>Money in (income)</option><option value="transfer"${ty==='transfer'?' selected':''}>Transfer / payment</option></select></label>
+    <label>Payee<input id="s-payee" value="${esc(s.payee)}" placeholder="e.g. Rent, Con Edison, Paycheck"></label>
+    <label>Amount<input id="s-amt" inputmode="decimal" value="${Math.abs(num(s.amount))||''}" placeholder="0.00"></label>
+    <label>Account${ty==='transfer'?' (from)':''}<select id="s-acct">${accOptions(s.accountId,false)}</select></label>
+    <label id="s-towrap" class="${ty==='transfer'?'':'hide'}">To account<select id="s-to">${accOptions(s.transferTo||S.accounts.find(a=>a.id!==s.accountId)?.id,false)}</select></label>
+    <label id="s-catwrap" class="${ty==='transfer'?'hide':''}">Category<select id="s-cat">${catOptions(s.categoryId)}</select></label>
+    <label>How often<select id="s-freq">${Object.entries(FREQ).map(([k,v])=>`<option value="${k}"${s.freq===k?' selected':''}>${v}</option>`).join('')}</select></label>
+    <label>Next date<input type="date" id="s-next" value="${esc(s.next||td)}"></label>
+    <label>End date (optional)<input type="date" id="s-end" value="${esc(s.end||'')}"></label>
+    <label>Note<input id="s-memo" value="${esc(s.memo||'')}"></label></div>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:16px;margin-top:6px"><input type="checkbox" id="s-auto"${s.auto!==false?' checked':''}> Enter it automatically on the date (otherwise the app reminds you to confirm it)</label>
+    <div class="row"><button class="pri" data-act="ssave">Save</button><button data-act="scancel">Cancel</button>${E!=='new'?'<button class="dan" data-act="sdel">Delete</button>':''}</div></section>`}}
+  return `${due.length?`<section class="card" style="border-color:var(--s4)"><h2>Due now (${due.length})</h2><p class="note">These are set to ask you first. Enter adds the transaction; Skip moves to the next date without adding it.</p>
+    ${due.map(s=>`<div class="hrow"><div><b>${esc(s.payee)}</b><div class="note" style="margin:0">${esc(s.next)} · ${esc(acc(s.accountId)?.name||'')} · ${what(s)}</div></div><div class="num ${s.amount>0?'in':''}">${fmt(s.amount)}</div><div class="bk"><button class="sm pri" data-act="sent" data-id="${esc(s.id)}">Enter</button><button class="sm" data-act="sskip" data-id="${esc(s.id)}">Skip</button></div></div>`).join('')}</section>`:''}
+  ${form}
+  <section class="card"><div class="row" style="justify-content:space-between;align-items:center;margin-top:0"><h2 style="margin:0">Scheduled transactions</h2>${E?'':'<button class="pri" data-act="snew">Add scheduled transaction</button>'}</div>
+  <p class="note">For bills and income that repeat, like rent, phone, tuition payments or a paycheck. Automatic ones are added on their date the next time you open the app. If your bank file later has the same amount, the import asks you before adding it twice.</p>
+  ${list.length?`<table class="stack"><thead><tr><th>Next</th><th>Payee</th><th class="num">Amount</th><th>Account</th><th>Category</th><th>How often</th><th>Mode</th><th></th></tr></thead><tbody>${list.map(s=>`<tr><td class="num">${live(s)?esc(s.next):'Ended'}</td><td>${esc(s.payee)}</td><td class="num ${s.amount>0?'in':''}">${fmt(s.amount)}</td><td>${esc(acc(s.accountId)?.name||'—')}</td><td>${what(s)}</td><td>${FREQ[s.freq]||''}</td><td>${s.auto!==false?'<span class="tag" style="margin:0">Automatic</span>':'<span class="tag" style="margin:0;background:var(--t4);color:var(--ink)">Asks me</span>'}</td><td><button class="sm" data-act="sedit" data-id="${esc(s.id)}">Edit</button></td></tr>`).join('')}</tbody></table>`:'<p class="note">Nothing scheduled yet. Tap Add scheduled transaction, or tick "Repeat this" when you add a transaction with the + button.</p>'}</section>
+  ${up.length?`<section class="card"><h2>Coming up in the next 60 days</h2>${up.slice(0,40).map(x=>`<div class="hrow"><div>${esc(x.s.payee)}<div class="note" style="margin:0">${esc(x.d)} · ${esc(acc(x.s.accountId)?.name||'')}</div></div><div class="note" style="margin:0">${x.s.auto!==false?'automatic':'asks me'}</div><div class="num ${x.s.amount>0?'in':''}">${fmt(x.s.amount)}</div></div>`).join('')}</section>`:''}`}
+function saveSched(){const ty=$('#s-type').value,amt=Math.abs(num($('#s-amt').value)),next=$('#s-next').value,acct=$('#s-acct').value,to=$('#s-to').value;
+  if(!amt||!next){toast('Add an amount and the next date.');return}if(ty==='transfer'&&to===acct){toast('Pick two different accounts.');return}
+  const o={payee:$('#s-payee').value.trim()||(ty==='transfer'?`Transfer to ${acc(to).name}`:'Scheduled'),amount:ty==='in'?amt:-amt,accountId:acct,transferTo:ty==='transfer'?to:'',interest:0,categoryId:ty==='transfer'?'':$('#s-cat').value,freq:$('#s-freq').value,next,day:+next.slice(8),end:$('#s-end').value||'',auto:$('#s-auto').checked,memo:$('#s-memo').value.trim()};
+  if(ui.schedEdit==='new')S.sched.push({id:uid(),...o});else Object.assign(S.sched.find(x=>x.id===ui.schedEdit),o);
+  ui.schedEdit=null;const n=runSchedules();save();render();toast(n?`Saved, and entered ${n} transaction${n>1?'s':''} that were already due.`:'Saved.')}
+function schedFromForm(o){if(!$('#f-rep')?.checked)return;const f=$('#f-freq').value;const cid=o.categoryId||(o.splits&&o.splits[0]?.categoryId)||'';
+  S.sched.push({id:uid(),payee:o.payee,amount:o.amount,accountId:o.accountId,transferTo:o.transferTo||'',interest:o.interest||0,categoryId:cid,freq:f,next:nextDate(o.date,f,+o.date.slice(8)),day:+o.date.slice(8),end:'',auto:$('#f-auto').checked,memo:o.memo||''})}
 
 /* ---------- Import ---------- */
 function parseCSV(text){text=text.replace(/^﻿/,'');const rows=[];let row=[],f='',q=false;
@@ -793,6 +866,7 @@ function vImport(){
     ${Q.recs.some(r=>!r.acct||!r.acct.name)?`<div class="row"><label><b style="color:var(--ink)">Which account do these go into?</b><select id="q-acct">${accOptions(ui.acct!=='all'?ui.acct:S.accounts[0]?.id,false)}</select></label></div>`:''}
     <p class="note">Categories like "Utilities:Electric" become the category Electric in the group Utilities. Transfers between accounts become transfers here, and both sides of a transfer are only counted once. Opening balances are used as each account's starting balance.</p>
     <div id="qcatask"></div><div class="row"><button class="pri" data-act="doqif">Import</button><button data-act="clearimp">Cancel</button></div></section>`}
+  if(ui.review)return vReview();
   return `<section class="card"><h2>Import transactions</h2>
   <p class="note">Choose a <b>CSV</b> file from your bank, Actual Budget or another app, or a <b>QIF</b> file from Quicken. The file is read on this device only and never uploaded.</p>
   <div class="row"><label>File<input type="file" id="csvfile" accept=".csv,.qif,.qmtf,text/csv,text/plain"></label></div>
@@ -878,7 +952,7 @@ function doImport(choice){const I=ui.imp,data=I.header?I.rows.slice(1):I.rows,df
     if(!d||isNaN(amt)){bad++;continue}if(flip)amt=-amt;amt=r2(amt);if(!amt)continue;const payee=String(r[pc]||'').trim(),ra=accc>=0?acctOf(r[accc]):a,cat=catc>=0?String(r[catc]||'').trim():'';
     const tn=payee.replace(/^transfer\s*(to|from)?\s*:?\s*/i,'').trim();let other=null;if(!cat&&tn&&names.has(tn.toLowerCase())&&tn.toLowerCase()!==(acc(ra)?.name||'').toLowerCase()&&(accc>=0||/^transfer/i.test(payee)))other=S.accounts.find(x=>x.name.toLowerCase()===tn.toLowerCase())?.name||tn;
     rows.push({a:ra,d,amt,payee,memo:memoc>=0?String(r[memoc]||'').trim():'',cat,other})}
-  const res=importEngine(rows);if(newAcc)res.created.push(...Array(newAcc).fill(''));finishImport(res,bad,accc>=0?'all':a)}
+  startImport(rows,null,bad,newAcc,accc>=0?'all':a)}
 function doQIF(choice){const Q=ui.qif;if(!choice){const nn=newCatNames(Q.recs.flatMap(r=>[r.L,...(r.splits||[]).map(s=>s.cat)]));if(nn.length>10){askCats(nn,'qcatask','qifwith','qifwithout');return}}
   const noCat=choice==='without',fb=$('#q-acct')?.value||S.accounts[0]?.id,map=new Map();let bad=0,newAcc=0;
   const pick={};document.querySelectorAll('.qmap').forEach(s=>pick[s.dataset.qi]=s.value);
@@ -890,7 +964,7 @@ function doQIF(choice){const Q=ui.qif;if(!choice){const nn=newCatNames(Q.recs.fl
     const splits=(r.splits||[]).map(s=>({cat:brk(s.cat)?'':s.cat,other:brk(s.cat),amt:r2(pnum(s.amt))})).filter(s=>!isNaN(s.amt)&&s.amt);
     if(noCat){for(const s of splits)if(!s.other)s.cat=''}
     rows.push({a,d,amt:r2(amt),payee,memo,cat:noCat||tr||splits.length?'':L,other:splits.length?null:tr,splits})}
-  const res=importEngine(rows,over);if(newAcc)res.created.push(...Array(newAcc).fill(''));finishImport(res,bad,'all')}
+  startImport(rows,over,bad,newAcc,'all')}
 
 /* ---------- Export & backup ---------- */
 const csvCell=v=>{v=String(v??'');return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
@@ -1023,6 +1097,16 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   case'newgroupx':ui.newGroupFor=null;render();break;
   case'more':ui.txLimit+=200;render();break;
   case'moreall':ui.txLimit=1e9;render();break;
+  case'rvall':for(const x of ui.review.m)x.choice=b.dataset.v;render();break;
+  case'rvgo':finishReview();break;
+  case'rvcancel':ui.review=null;render();toast('Import cancelled. Nothing was added.');break;
+  case'snew':ui.schedEdit='new';render();window.scrollTo({top:0,behavior:'smooth'});break;
+  case'sedit':ui.schedEdit=id;render();window.scrollTo({top:0,behavior:'smooth'});break;
+  case'scancel':ui.schedEdit=null;render();break;
+  case'ssave':saveSched();break;
+  case'sdel':{const i=S.sched.findIndex(x=>x.id===ui.schedEdit),[s]=S.sched.splice(i,1);ui.schedEdit=null;save();render();toast(`Deleted the schedule for ${s.payee}. Transactions already entered stay.`,'Undo',()=>{S.sched.splice(i,0,s);save();render()});break}
+  case'sent':{const s=S.sched.find(x=>x.id===id);S.tx.push(schedTx(s,s.next));s.next=nextDate(s.next,s.freq,s.day);save();render();toast(`Entered ${s.payee}.`);break}
+  case'sskip':{const s=S.sched.find(x=>x.id===id);s.next=nextDate(s.next,s.freq,s.day);save();render();toast(`Skipped. Next ${s.payee}: ${s.next}.`);break}
   case'peek':ui.peek=ui.peek===id?null:id;render();break;
   case'bedit':ui.bulk=true;ui.editing=null;render();break;
   case'gapply':applyBulk();break;
@@ -1083,6 +1167,9 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
   else if(t.id==='catfile'&&t.files[0]){const r=new FileReader();r.onload=()=>{try{const c=parseCatList(String(r.result));if(!c.list.length){toast('No categories found in that file.');return}ui.catimp=c;render()}catch(e){toast('That file could not be read.')}};r.readAsText(t.files[0])}
   else if(t.id==='rareall'){document.querySelectorAll('.raresel').forEach(x=>x.checked=t.checked)}
   else if(t.id==='r-period'){ui.rperiod=t.value;render()}
+  else if(d.rv!==undefined&&ui.review){ui.review.m[+d.rv].choice=t.value}
+  else if(t.id==='f-rep'){$('#f-repbox').classList.toggle('hide',!t.checked)}
+  else if(t.id==='s-type'){$('#s-towrap').classList.toggle('hide',t.value!=='transfer');$('#s-catwrap').classList.toggle('hide',t.value==='transfer')}
   else if(t.id==='g-type'){$('#g-towrap').classList.toggle('hide',t.value!=='transfer')}
   else if(t.classList.contains('rowsel')){if(t.checked)ui.sel.add(d.id);else ui.sel.delete(d.id);render()}
   else if(t.id==='selall'){for(const id of ui.vis)t.checked?ui.sel.add(id):ui.sel.delete(id);render()}
@@ -1092,7 +1179,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
   else if(t.id==='f-payee'){const c=S.rules[norm(t.value)];if(c&&!$('#f-cat').value){$('#f-cat').value=c;if(cat(c)?.kind==='income'){$('#f-type').value='in';document.querySelectorAll('[data-act=ftype]').forEach(x=>x.classList.toggle('on',x.dataset.v==='in'))}}}
   else if(t.id==='f-split'){$('#splitbox').classList.toggle('hide',!t.checked);$('#f-catwrap').classList.toggle('hide',t.checked);if(t.checked){const r=document.querySelectorAll('#splits .srow');if(r.length===1){r[0].querySelector('.s-c').value=$('#f-cat').value;r[0].querySelector('.s-m').value=$('#f-date').value.slice(0,7);if(!num(r[0].querySelector('.s-a').value))r[0].querySelector('.s-a').value=Math.abs(num($('#f-amt').value))||''}}splitMsg()}
   else if(t.id==='csvfile'&&t.files[0]){const fl=t.files[0],r=new FileReader();r.onload=()=>loadFile(String(r.result),fl.name);r.readAsText(fl)}
-  else if(t.id==='bkfile'&&t.files[0]){const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!Array.isArray(o.accounts)||!Array.isArray(o.tx))throw 0;o.budgets??={};o.rules??={};o.categories??=[];o.trules??={};o.wish??=[];o.wishCfg??={saved:0,mode:'auto',monthly:0};for(const c of o.categories)if(!c.group)c.group=GROUPS[c.name]||'Other';ui.restore=o;render()}catch(err){toast('That isn\'t a Budget Book backup file.')}};r.readAsText(t.files[0])}
+  else if(t.id==='bkfile'&&t.files[0]){const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!Array.isArray(o.accounts)||!Array.isArray(o.tx))throw 0;o.budgets??={};o.rules??={};o.categories??=[];o.trules??={};o.wish??=[];o.sched??=[];o.wishCfg??={saved:0,mode:'auto',monthly:0};for(const c of o.categories)if(!c.group)c.group=GROUPS[c.name]||'Other';ui.restore=o;render()}catch(err){toast('That isn\'t a Budget Book backup file.')}};r.readAsText(t.files[0])}
   else if((t.id==='i-head'||t.id==='i-mode')&&ui.imp){const I=ui.imp;I.acctSel=$('#i-acct').value;I.catc=$('#i-cat').value;I.memoc=$('#i-memo').value;I.accc=$('#i-accc').value;I.dc=$('#i-date').value;I.pc=$('#i-payee').value;I.ac=$('#i-amt').value;I.dbc=$('#i-deb').value;I.crc=$('#i-cred').value;I.header=$('#i-head').checked;I.mode=$('#i-mode').value;render()}
 });
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='q'){ui.q=t.value;clearTimeout(t._d);t._d=setTimeout(()=>{const p=t.selectionStart;render();const q=$('#q');q.focus();q.setSelectionRange(p,p)},350)}
@@ -1110,9 +1197,10 @@ function showTip(t,e){tip.replaceChildren(...t.dataset.tip.split('\n').map((l,i)
   tip.style.left=Math.max(8,Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8))+'px';tip.style.top=Math.max(8,e.clientY-tip.offsetHeight-12)+'px'}
 document.addEventListener('pointermove',e=>{const t=e.target.closest?.('[data-tip]');if(t)showTip(t,e);else tip.style.display='none'});
 document.addEventListener('pointerdown',e=>{const t=e.target.closest?.('[data-tip]');if(t)showTip(t,e);else tip.style.display='none'});
-const tidied=tidyCats();if(tidied.merged||tidied.moved)save();
+const tidied=tidyCats();const schedN=runSchedules();if(tidied.merged||tidied.moved||schedN)save();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(ui.editing||ui.bulk||ui.delAcc)){ui.editing=null;ui.bulk=false;ui.delAcc=null;render()}});
 render();
+if(schedN&&!(tidied.merged||tidied.moved))toast(`Entered ${schedN} scheduled transaction${schedN>1?'s':''} that came due.`,'See them',()=>{ui.tab='tx';render()});
 if(tidied.merged||tidied.moved){const left=S.categories.filter(c=>grp(c)===NEEDS).length;toast(`Organized your imported categories: ${tidied.moved} moved into their groups, ${tidied.merged} duplicates merged.${left?` ${left} still need a group (see Accounts & categories).`:''}`)}
 }
 </script>
